@@ -41,6 +41,8 @@
 #include "pan_samples.h"
 #include "poly/geometry.h"
 
+#include <fcntl.h>
+
 static void *
 panvk_kmod_zalloc(const struct pan_kmod_allocator *allocator, size_t size,
                   bool transient)
@@ -513,8 +515,11 @@ panvk_per_arch(create_device)(struct panvk_physical_device *physical_device,
       .free = panvk_kmod_free,
       .priv = &device->vk.alloc,
    };
-   device->kmod.dev = pan_kmod_dev_create(
-      os_dupfd_cloexec(physical_device->kmod.dev->fd),
+
+   int fd = PAN_ARCH <= 9 ? open(physical_device->kmod.path, O_RDWR | O_CLOEXEC)
+                          : os_dupfd_cloexec(physical_device->kmod.dev->fd);
+
+   device->kmod.dev = pan_kmod_dev_create(fd,
       physical_device->kmod.dev->flags, &device->kmod.allocator);
 
    if (!device->kmod.dev) {
