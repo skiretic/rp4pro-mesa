@@ -121,10 +121,18 @@ panvk_per_arch(CmdWriteTimestamp2)(VkCommandBuffer commandBuffer,
                                    VkPipelineStageFlags2 stage,
                                    VkQueryPool queryPool, uint32_t query)
 {
-   UNUSED VK_FROM_HANDLE(panvk_cmd_buffer, cmd, commandBuffer);
-   UNUSED VK_FROM_HANDLE(panvk_query_pool, pool, queryPool);
+   VK_FROM_HANDLE(panvk_cmd_buffer, cmd, commandBuffer);
+   VK_FROM_HANDLE(panvk_query_pool, pool, queryPool);
 
-   panvk_stub();
+   /* LOCAL: no GPU timestamps on JM (timestampValidBits = 0). Some apps write
+    * them anyway (PPSSPP); mark the query available so waits finish. The value
+    * stays 0 from the reset. */
+   bool had_batch;
+   struct panvk_batch *batch = open_batch(cmd, &had_batch);
+   uint64_t available_addr = panvk_query_available_dev_addr(pool, query);
+   panvk_emit_write_job(cmd, batch, MALI_WRITE_VALUE_TYPE_IMMEDIATE_32,
+                        available_addr, 1);
+   close_batch(cmd, had_batch);
 }
 
 VKAPI_ATTR void VKAPI_CALL

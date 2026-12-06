@@ -70,6 +70,14 @@ panvk_per_arch(CreateQueryPool)(VkDevice _device,
       reports_per_query = 1;
       break;
    }
+#else
+   /* LOCAL: v9 has no GPU timestamps (timestampValidBits = 0), but some apps
+    * (PPSSPP) create a timestamp pool anyway. Accept it; writes only mark the
+    * query available and results read as 0. */
+   case VK_QUERY_TYPE_TIMESTAMP: {
+      reports_per_query = 1;
+      break;
+   }
 #endif
    default:
       UNREACHABLE("Unsupported query type");
@@ -281,6 +289,12 @@ panvk_per_arch(GetQueryPoolResults)(VkDevice _device, VkQueryPool queryPool,
          case VK_QUERY_TYPE_PRIMITIVES_GENERATED_EXT: {
             if (write_results)
                cpu_write_query_result(dst, 0, flags, src[0].value);
+            break;
+         }
+#else
+         case VK_QUERY_TYPE_TIMESTAMP: {
+            if (write_results)
+               cpu_write_query_result(dst, 0, flags, 0);
             break;
          }
 #endif
